@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>headfinder — Model-Agnostic Visual Attention Head Discovery &amp; Causal Validation</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131926;
+      --surface-2: #1a2233;
+      --border: #28344a;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --gold: #facc15;
+      --cyan: #38bdf8;
+      --green: #4ade80;
+      --coral: #fb7185;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 15, 23, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .brand span { color: var(--gold); }
+    .nav-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+    }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 42px;
+      text-align: center;
+      background: radial-gradient(ellipse at top, rgba(56, 189, 248, 0.12), transparent 62%);
+      border-bottom: 1px solid var(--border);
+    }
+    .pill-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .pill.gold { color: var(--gold); border-color: rgba(250, 204, 21, 0.35); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(56, 189, 248, 0.35); }
+    .pill.green { color: var(--green); border-color: rgba(74, 222, 128, 0.35); }
+    .pill.coral { color: var(--coral); border-color: rgba(251, 113, 133, 0.35); }
+
+    h1 {
+      font-size: clamp(2.1rem, 4vw, 3.2rem);
+      font-weight: 850;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+    .subtitle {
+      max-width: 860px;
+      margin: 0 auto 18px;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+    .authors {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 24px;
+    }
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 34px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 650;
+      font-size: 0.94rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--cyan); text-decoration: none; }
+    .btn.primary { background: var(--gold); color: #0b0f17; border-color: var(--gold); }
+    .btn.primary:hover { background: #fde047; }
+
+    /* Coverage Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+      text-align: left;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .stat-card .k { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+    .stat-card .v { font-size: 1.35rem; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .stat-card .d { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+
+    /* Sections */
+    section { padding: 54px 0; border-bottom: 1px solid var(--border); }
+    .sec-head { margin-bottom: 26px; }
+    .sec-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-size: clamp(1.55rem, 2.5vw, 2.05rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .sec-desc { color: var(--muted); max-width: 900px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .card h3 {
+      font-size: 1.15rem;
+      font-weight: 750;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card p { color: var(--muted); font-size: 0.94rem; margin-bottom: 14px; }
+    .metric-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--gold);
+    }
+
+    video, .media-img {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #05070b;
+      display: block;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 560px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .caption {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    td { color: var(--muted); }
+    td strong { color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Code blocks */
+    pre {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #dbe7f5;
+      margin-top: 10px;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .copy-btn {
+      float: right;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+    footer {
+      padding: 36px 0 54px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <a class="brand" href="#">head<span>finder</span></a>
+    <div class="nav-links">
+      <a href="#vjepa">Video (V-JEPA)</a>
+      <a href="#diffusion">Diffusion (DiT)</a>
+      <a href="#medical">Medical</a>
+      <a href="#driving">Driving (Alpamayo2)</a>
+      <a href="#singlecell">Single-Cell (CellGemma)</a>
+      <a href="#lvlms">LVLMs</a>
+      <a href="#segmentation">SAM 3 Video</a>
+      <a href="#vla">Robotics VLAs</a>
+      <a href="#coverage">Coverage</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#citation">Citation</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <div class="pill-row">
+      <span class="pill gold">arXiv:2610.13111</span>
+      <span class="pill cyan">LVLMs &amp; Hybrid DeltaNet</span>
+      <span class="pill coral">Diffusion DiT</span>
+      <span class="pill green">SAM 3 &amp; Robotics VLAs</span>
+    </div>
+    <h1>headfinder</h1>
+    <p class="subtitle">
+      Model-agnostic visual attention head discovery (<code>ref-qsp</code>), ceiling-normalized causal validation
+      (<strong>RSC / CERS</strong> steering &amp; <strong>RKC / NCS</strong> knockout against layer-matched random controls),
+      raw attention-only segmentation masks, and live dynamic attention videos across four multimodal model families.
+    </p>
+    <p class="authors">Md Abdul Kadir &nbsp;&middot;&nbsp; Daniel Sonntag</p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://arxiv.org/abs/2610.13111" target="_blank" rel="noopener">Read Paper (arXiv:2610.13111)</a>
+      <a class="btn" href="https://github.com/Mak-Ta-Reque/headfinder" target="_blank" rel="noopener">GitHub Repository</a>
+      <a class="btn" href="#quickstart">Quickstart (Zero-Data CLI)</a>
+      <a class="btn" href="assets/headfinder_poster.pdf" target="_blank" rel="noopener">Research Poster (PDF)</a>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="k">Model Classes Covered</div>
+        <div class="v">9 Domains &middot; 13 Models</div>
+        <div class="d">V-JEPA Video, LVLMs, Medical, Driving, Single-Cell, Diffusion DiTs, SAM 3, Robotics VLAs</div>
+      </div>
+      <div class="stat-card">
+        <div class="k">Zero-Overlap Geometry</div>
+        <div class="v">0 Mixed Tokens</div>
+        <div class="d">Native dynamic, fixed square, 8&times;8 V-JEPA tubelets, FPN multiscale, and 16&times;16 DiT patches</div>
+      </div>
+      <div class="stat-card">
+        <div class="k">Out-of-the-Box Usage</div>
+        <div class="v">Zero Data Required</div>
+        <div class="d">Built-in synthetic strips &amp; 2&times;2 grids; optional custom folders/JSONL for real datasets</div>
+      </div>
+      <div class="stat-card">
+        <div class="k">Verification &amp; License</div>
+        <div class="v">66/66 Unit Tests</div>
+        <div class="d">Strict Non-Commercial, Non-Distributive Research License &middot; No Warranty of Accuracy</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- 0. VIDEO-LANGUAGE & VISION-ONLY V-JEPA MODELS -->
+  <section id="vjepa">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--cyan);">Video-Language &amp; Vision-Only &mdash; Llama-V-JEPA-LM (Qwen3-4B &amp; Llama3.2-1B) + Meta V-JEPA 2.1</span>
+      <h2>Watch Where a Video Model Looks, Word by Word</h2>
+      <p class="sec-desc">
+        Using our built-in <code>JepaLlmAdapter</code>, <code>headfinder</code> finds the tiny 5% of attention heads that actually read the video inside
+        <code>kkt94/Llama-V-JEPA-LM-Qwen3-4B</code> (<code>36L &times; 32H = 1,152</code> heads: <strong>RSC = +0.971</strong> vs. +0.021 random; <strong>RKC = +0.934</strong> vs. +0.059 random)
+        and <code>Llama3.2-1B</code> (<strong>RSC = +0.972</strong>, <strong>RKC = +0.954</strong> on 6.25% of heads).
+        Below, both panels share the <strong>exact same brightness scale</strong> against 24 GQA-disjoint random heads &mdash; discovered heads put <strong>3&times;&ndash;4.3&times; more attention</strong> on the video and jump cleanly to each object and moment in time as every word is generated.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Archery (Official V-JEPA 2 Video) <span class="metric-badge">38.9% vs 9.0% Rand (4.3&times;)</span></h3>
+        <p>Locks right onto the <strong>bow</strong> when writing &ldquo;bow&rdquo; (65% video mass), jumps to the <strong>woods</strong> for &ldquo;wooded area&rdquo;, and locks onto her <strong>white shirt</strong> for &ldquo;light-colored&rdquo;.</p>
+        <video controls autoplay loop muted playsinline src="assets/qwen3_4b_archery_tokgen.mp4"></video>
+      </div>
+      <div class="card">
+        <h3>Dog &amp; Teddy Bear (1080p HD) <span class="metric-badge">43.0% vs 10.9% Rand (3.9&times;)</span></h3>
+        <p>Locks onto the <strong>dog&rsquo;s face</strong> for &ldquo;dog&rdquo;, jumps to the <strong>white background</strong> for &ldquo;white&rdquo;, locks onto the <strong>plush bear</strong> for &ldquo;stuffed&rdquo; (64%), and moves to the <strong>collar</strong> for &ldquo;gray&rdquo;.</p>
+        <video controls autoplay loop muted playsinline src="assets/qwen3_4b_dog_teddy_tokgen.mp4"></video>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 18px;">
+      <div class="card">
+        <h3>First-Person Pan Cooking (720p HD) <span class="metric-badge">32.4% vs 9.6% Rand (3.4&times;)</span></h3>
+        <p>Traces the <strong>frying pan</strong>, the <strong>stove burner</strong> underneath, the <strong>wooden spatula</strong>, and the <strong>metal plate</strong> word by word while random heads stay blank.</p>
+        <video controls autoplay loop muted playsinline src="assets/qwen3_4b_cooking_pan_tokgen.mp4"></video>
+        <div style="margin-top: 12px;">
+          <img class="media-img" src="assets/qwen3_4b_cooking_pan_tokgen_grid.png" alt="Qwen3-4B Cooking Key-Word Grounding Grid" loading="lazy" />
+        </div>
+      </div>
+      <div class="card">
+        <h3>Mountain Bikers (1080p HD) &amp; Causal Proof <span class="metric-badge">RSC +0.971 &middot; RKC +0.934 (Top-5%)</span></h3>
+        <p>Locks onto the <strong>bicycle wheel</strong> for &ldquo;bicycles&rdquo; (55%) and the <strong>dirt trail</strong> for &ldquo;dirt path&rdquo;, backed by causal steering &amp; knockout validation.</p>
+        <video controls autoplay loop muted playsinline src="assets/qwen3_4b_mountain_bikers_tokgen.mp4"></video>
+        <div style="margin-top: 12px;">
+          <img class="media-img" src="assets/qwen3_4b_rsc_rkc.png" alt="Llama-V-JEPA-LM-Qwen3-4B Causal Validation RSC and RKC" loading="lazy" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card card-full" style="margin-top: 18px;">
+      <h3>Vision-Only Video Encoder: Meta V-JEPA 2.1 (No Text Needed) <span class="metric-badge">vis-RSC +0.299 vs +0.120 Rand &middot; vis-RKC +0.160 vs +0.051</span></h3>
+      <p>
+        Even with <strong>no language model at all</strong>, our image-only strip builder (<code>build_image_only_strips</code>) discovers human-tracking heads directly inside Meta&rsquo;s pure vision encoder V-JEPA 2.1 ViT-L/384 (discovered on COCO person cutouts, validated on unseen ImageNet human photos), tracking the jumping children with zero text prompts.
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/vjepa21_human_bedroom_fixed.mp4"></video>
+      <div style="margin-top: 14px;">
+        <img class="media-img" src="assets/vjepa21_human_bedroom_fixed_filmstrip.png" alt="V-JEPA 2.1 Vision-Only Human Tracking Filmstrip" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. DIFFUSION -->
+  <section id="diffusion">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--gold);">Class 1 &mdash; Diffusion / Image Generation &amp; Editing (DiT)</span>
+      <h2>Qwen/Qwen-Image-2.1 Single-Stream DiT (<code>32L &times; 32H = 1,024</code> Heads)</h2>
+      <p class="sec-desc">
+        Sparse DiT attention heads causally control object identity, color, texture, and spatial image editing across denoising steps.
+        Below we show live per-step attention overlaid on the original input photo alongside FlowMatch clean <code>x0_hat</code> denoising.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>
+        1A. 3-Object Segmentation-Mask Steering on ONLY 9.0% Selected Heads
+        <span class="metric-badge">92 / 1,024 Heads &middot; 40 Steps &middot; 0 Mixed 16&times;16 Tokens</span>
+      </h3>
+      <p>
+        <strong>Same input photo, same seed (777), and same object-agnostic prompt</strong>
+        (<em>&ldquo;Turn one object in this photo into gleaming solid gold, keeping everything else in the scene completely unchanged.&rdquo;</em> &mdash; never naming mug, cat, or notebook).
+        SAM 3 masks are snapped strictly to pure <code>16&times;16</code> interior DiT tokens and applied only to the Top-92 selected heads (<code>boost = +12.0</code>, <code>suppress = -36.0</code>).
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/qwen_image21_mask_steering_3objects.mp4"></video>
+      <div style="margin-top: 16px;">
+        <img class="media-img" src="assets/qwen_image21_mask_steering_3objects_filmstrip.png" alt="3-Object Segmentation-Mask Steering Filmstrip" loading="lazy" />
+      </div>
+      <p class="caption">Key diffusion steps (Steps 1, 10, 20, 30, 40): only the masked object turns to solid gold while the other objects remain untouched.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>
+          1B. Live Scene Editing &amp; Selected-Head Knockout
+          <span class="metric-badge">20 Steps &middot; Top-8% Knockout</span>
+        </h3>
+        <p>
+          Top-16 selected heads lock onto the edited cat across all 20 steps (mean focus 3.92&times; vs. 2.77&times; random), while suppressing ONLY the Top-82 (8%) heads completely blocks the edit.
+        </p>
+        <video controls autoplay loop muted playsinline src="assets/qwen_image21_scene_edit_steps.mp4"></video>
+      </div>
+
+      <div class="card">
+        <h3>
+          1C. Real COCO 1&times;4 Strip Causal Steering
+          <span class="metric-badge">16 Steps &middot; Same Ambiguous Prompt</span>
+        </h3>
+        <p>
+          Steering ONLY the Top-8% selected heads redirects the exact same ambiguous edit prompt between different real COCO panels (<strong>Zebra</strong> vs. <strong>Cat</strong>).
+        </p>
+        <video controls autoplay loop muted playsinline src="assets/qwen_image21_coco_strip_steering.mp4"></video>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>1D. Concept Specialization Causal Grid <span class="metric-badge">Object +1.00 &middot; Color +1.00 &middot; Texture +0.81</span></h3>
+        <img class="media-img" src="assets/qwen_image21_causal_grid.png" alt="Qwen-Image-2.1 Causal Grid" loading="lazy" />
+      </div>
+      <div class="card">
+        <h3>1E. Layer-Head Heatmaps &amp; Denoising Evolution <span class="metric-badge">95.5&ndash;99.2% Unrelated Pixel Preservation</span></h3>
+        <img class="media-img" src="assets/qwen_image21_head_heatmaps.png" alt="Qwen-Image-2.1 Head Heatmaps" loading="lazy" />
+        <div style="margin-top: 12px;">
+          <img class="media-img" src="assets/qwen_image21_denoising_evolution.png" alt="Qwen-Image-2.1 Denoising Evolution" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MEDICAL IMAGING LVLM (MEDGEMMA-1.5-4B-IT) -->
+  <section id="medical">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--coral);">Medical Imaging LVLM &mdash; google/medgemma-1.5-4b-it (34L &times; 8H = 272 Heads)</span>
+      <h2>Chest X-Ray Radiology Report Generation &amp; Pathology Attention Localization</h2>
+      <p class="sec-desc">
+        Applying <code>headfinder</code> (<code>Gemma3Adapter</code>, zero-overlap 2&times;2 strips on the 16&times;16 vision grid, <code>ref-qsp</code>) to
+        <code>google/medgemma-1.5-4b-it</code> discovers sparse visual heads (<code>L14H3</code>, <code>L17H0</code>, <code>L12H1</code>, <code>L17H2</code>, <code>L11H6</code>)
+        reaching <strong>RSC +0.794</strong> (vs. +0.009 random) and <strong>RKC +0.554</strong> (vs. +0.041 random) on just <strong>5.9%</strong> (16/272) of heads.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>
+        Systematic 6-Zone Pneumonia PA Chest X-Ray Reading
+        <span class="metric-badge">6/6 Anatomical Localization &middot; Top-12 Heads &middot; Local-Peak Reticle</span>
+      </h3>
+      <p>
+        Watch MedGemma&rsquo;s Top-12 visual heads scan systematically across all 6 clinical zones in real time:
+        <strong>1. Right Lung</strong> (locks onto right upper-lobe consolidation) &rarr;
+        <strong>2. Left Lung</strong> (left lung infiltrates) &rarr;
+        <strong>3. Heart &amp; Mediastinum</strong> (traces left cardiac border) &rarr;
+        <strong>4. Pleural &amp; Angles</strong> (drops to right costophrenic angle) &rarr;
+        <strong>5. Diaphragm &amp; Bones</strong> (clavicles &amp; shoulders) &rarr;
+        <strong>6. Impression</strong> (returns to primary right upper-lobe pneumonia).
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/medgemma_cxr_systematic_read.mp4"></video>
+      <div style="margin-top: 16px;">
+        <img class="media-img" src="assets/medgemma_cxr_systematic_zones.png" alt="MedGemma Systematic 6-Zone Chest X-Ray Attention Grid" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Direct Disease-Detection Prompt <span class="metric-badge">Bullseye on Right Upper-Lobe Consolidation</span></h3>
+        <p>Prompt: <em>&ldquo;What disease or abnormality is visible in this chest X-ray, and where exactly is it located?&rdquo;</em></p>
+        <video controls autoplay loop muted playsinline src="assets/medgemma_cxr_disease_detect.mp4"></video>
+      </div>
+      <div class="card">
+        <h3>Normal PA Chest X-Ray Report &amp; Causal Validation <span class="metric-badge">RSC +0.794 &middot; RKC +0.554 (5.9% Heads)</span></h3>
+        <p>Structured normal radiology report attention video alongside causal steering &amp; knockout validation.</p>
+        <video controls autoplay loop muted playsinline src="assets/medgemma_cxr_report_attention.mp4"></video>
+        <div style="margin-top: 12px;">
+          <img class="media-img" src="assets/medgemma_rsc_rkc.png" alt="MedGemma-1.5-4B-IT Causal Validation RSC and RKC" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1B. AUTONOMOUS DRIVING VLA (ALPAMAYO2-SUPER) -->
+  <section id="driving">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--amber);">Autonomous Driving VLA &mdash; nvidia/Alpamayo2-Super (64L &times; 64H = 4,096 Heads)</span>
+      <h2>Live Street Driving Attention &amp; Causal Validation on a 36B VLA</h2>
+      <p class="sec-desc">
+        Running zero-overlap <code>ref-qsp</code> discovery on <code>nvidia/Alpamayo2-Super</code>&rsquo;s 32.8B Qwen3-VL driving VLM backbone (4-bit NF4 on a single 24 GB GPU) isolates a razor-sharp band of visual heads in Layers 36&ndash;52 (<code>L40H35=0.376</code>, <code>L42H7=0.370</code>, <code>L42H31=0.357</code>, <code>L39H12=0.356</code>, <code>L46H53=0.344</code>). Intervening on just <strong>Top-5% (205/4,096)</strong> heads yields <strong>RSC = +0.597</strong> (vs. &minus;0.003 random) and <strong>RKC = +0.916</strong> (vs. +0.020 random).
+      </p>
+    </div>
+
+    <div class="card card-full">
+      <h3>Live Multi-Lane Street Driving Attention (Shared Scale) <span class="metric-badge">Top-16 Discovered (27.0% Mass) vs. 16 GQA-Disjoint Random (8.7%)</span></h3>
+      <p>
+        On a shared heatmap brightness scale, Top-16 discovered visual heads lock directly onto vehicles ahead and lane boundaries with a gold peak-anchor crosshair, while 16 GQA-disjoint random control heads stay completely clean and silent (3.1&times; lower image mass).
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/alpamayo2_super_driving_attention.mp4"></video>
+      <div style="margin-top: 14px;">
+        <img class="media-img" src="assets/alpamayo2_super_driving_filmstrip.png" alt="Alpamayo2-Super Street Driving Keyframe Filmstrip" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 18px;">
+      <div class="card">
+        <h3>Causal Validation (Top-5% = 205/4,096 Heads) <span class="metric-badge">RSC +0.597 &middot; RKC +0.916</span></h3>
+        <img class="media-img" src="assets/alpamayo2_super_rsc_rkc.png" alt="Alpamayo2-Super Causal RSC and RKC" loading="lazy" />
+      </div>
+      <div class="card">
+        <h3>64L &times; 64H Discovery Map <span class="metric-badge">Sharp Localization in Layers 36&ndash;52</span></h3>
+        <img class="media-img" src="assets/alpamayo2_super_head_heatmap.png" alt="Alpamayo2-Super 64x64 Head Heatmap" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 1C. SINGLE-CELL PERTURBATION BIOLOGY (CELLGEMMA-E4B) -->
+  <section id="singlecell">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--emerald);">Single-Cell Perturbation Biology &mdash; google/cellgemma-e4b (42L &times; 8H = 336 Heads)</span>
+      <h2>Periodic Global-Attention Circuit &amp; Combinatorial Gene Steering</h2>
+      <p class="sec-desc">
+        Applying <code>headfinder</code> to <code>google/cellgemma-e4b</code> (Gemma 4 single-cell transcriptomics) on its native K562 CRISPRi datasets reveals that perturbation grounding localizes exclusively on Gemma 4&rsquo;s periodic global full-attention layers (<code>L5, L11, L17, L23, L29, L35, L41</code>; Top-5: <code>L5H6=0.888</code>, <code>L29H0=0.877</code>, <code>L35H2=0.854</code>, <code>L29H1=0.806</code>, <code>L17H3=0.760</code>). Steering <strong>only 24/336 (7.1%)</strong> heads achieves <strong>RSC = +0.792</strong> (vs. &minus;0.009 random) and <strong>RKC = +0.584</strong> (vs. +0.063 random), causally flipping a real K562 dual-knockdown cell between <code>MYC</code> and <code>TP53</code> programs.
+      </p>
+    </div>
+
+    <div class="card card-full">
+      <h3>Mechanistic Single-Cell Circuit: Layer Profile, Bipartite Gene Routing &amp; Live MYC&harr;TP53 Causal Steering <span class="metric-badge">RSC +0.792 &middot; RKC +0.584 (7.1% Heads)</span></h3>
+      <img class="media-img" src="assets/cellgemma_e4b_mechanism_hero.png" alt="CellGemma-E4B Mechanistic Circuit and Causal Steering Hero Diagram" loading="lazy" />
+    </div>
+  </section>
+
+  <!-- 2. LVLMS -->
+  <section id="lvlms">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--cyan);">Class 2 &mdash; Large Vision-Language Models (LVLMs)</span>
+      <h2>Qwen3-VL-4B, Hybrid Qwen3.5-9B (FullAttn + GatedDeltaNet), &amp; LLaVA</h2>
+      <p class="sec-desc">
+        Following Kadir &amp; Sonntag (2026), referring + query-span (<code>ref-qsp</code>) discovery isolates causally necessary visual heads across both standard transformer LVLMs and hybrid linear-attention (GatedDeltaNet) architectures.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>2A. Qwen3-VL-4B: Line-by-Line Reading <span class="metric-badge">RSC +0.967 &middot; RKC +0.646</span></h3>
+        <p>Top-20 discovered heads scan word-by-word across all 4 columns of our 118-unique-word poster.</p>
+        <video controls autoplay loop muted playsinline src="assets/headfinder_reading_demo.mp4"></video>
+      </div>
+      <div class="card">
+        <h3>2B. Qwen3-VL-4B: Rapid Skimming <span class="metric-badge">Prompt-Adaptive Scanpath</span></h3>
+        <p>Changing only the prompt shifts the exact same Top-20 heads from linear reading to jumping across headings and highlights.</p>
+        <video controls autoplay loop muted playsinline src="assets/headfinder_skimming_demo.mp4"></video>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>2C. Hybrid Qwen3.5-9B Verbatim Reading <span class="metric-badge">1.8% Heads &middot; RSC +0.909 &middot; RKC +0.471</span></h3>
+        <p>Combines FullAttn heads with GatedDeltaNet linear-attention heads (<code>L12H10</code>, <code>L16H01</code>) across all 896 heads.</p>
+        <video controls autoplay loop muted playsinline src="assets/headfinder_qwen35_reading_demo.mp4"></video>
+      </div>
+      <div class="card">
+        <h3>2D. Hybrid Qwen3.5-9B Japanese OCR &amp; Causal Validation</h3>
+        <p>Live multilingual OCR gaze tracking plus causal RSC/RKC comparison against layer-matched random heads.</p>
+        <video controls autoplay loop muted playsinline src="assets/qwen35_ocr_jp_reading_demo.mp4"></video>
+        <div style="margin-top: 12px;">
+          <img class="media-img" src="assets/qwen35_hybrid_rsc_rkc.png" alt="Qwen3.5-9B Hybrid Causal Validation" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SEGMENTATION -->
+  <section id="segmentation">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--green);">Class 3 &mdash; Segmentation Models (facebook/sam3 &amp; LangSAM)</span>
+      <h2>SAM 3 Video &amp; Image Segmentation Using ONLY Top-3 Selected Heads</h2>
+      <p class="sec-desc">
+        Auditing all 104 multimodal cross-attention heads in <code>facebook/sam3</code> reveals two complementary circuits:
+        <code>detr_decoder</code> drives causal object routing (<code>RSC +0.565</code>, <code>RKC +0.630</code>), while just
+        <strong>3 heads</strong> in <code>mask_decoder.prompt_cross_attn</code> (<code>L0H4, L0H7, L0H6</code>) yield pixel-dense masks via raw attention + Otsu thresholding (no FPN convs or trained mask-head readout).
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>
+        3A. Public Video Segmentation Attention (<code>bedroom.mp4</code>, 80 Frames)
+        <span class="metric-badge">Girl Dice 0.783 / IoU 0.645 &middot; Boy Dice 0.698 / IoU 0.549</span>
+      </h3>
+      <p>
+        Tracking jumping <strong>&ldquo;girl&rdquo;</strong> and moving/occluded <strong>&ldquo;boy&rdquo;</strong> frame-by-frame using only raw attention weights from Top-3 <code>mask_decoder</code> heads + Otsu threshold side-by-side with SAM 3&rsquo;s full trained mask decoder.
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/sam3_video_segmentation_attention.mp4"></video>
+      <div style="margin-top: 16px;">
+        <img class="media-img" src="assets/sam3_video_segmentation_filmstrip.png" alt="SAM 3 Video Segmentation Filmstrip" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>3B. COCO val2017 Raw Attention Masks <span class="metric-badge">IoU 0.815 &middot; Dice 0.894 &middot; 100% Pointing</span></h3>
+        <img class="media-img" src="assets/sam3_mask_decoder_coco_overlap.png" alt="SAM 3 COCO Overlap" loading="lazy" />
+      </div>
+      <div class="card">
+        <h3>3C. SAM 3 Causal Validation (DETR Decoder) <span class="metric-badge">2.6&ndash;2.7&times; Random Controls</span></h3>
+        <img class="media-img" src="assets/sam3_rsc_rkc_comparison.png" alt="SAM 3 Causal RSC RKC" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ROBOTICS VLA -->
+  <section id="vla">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--coral);">Class 4 &mdash; Robotics Vision-Language-Action Models (VLAs)</span>
+      <h2>GalaxeaVLA G0.5, SmolVLA Action Expert, Physical Intelligence &pi;<sub>0</sub>, &amp; OpenVLA</h2>
+      <p class="sec-desc">
+        Dual-camera RoboCasa <code>CoffeeSetupMug</code> live action heatmaps tracking the mug and coffee machine spout throughout approach, grasp, lift, and placement alongside real-time 12-DoF / 3D end-effector telemetry.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>4A. GalaxeaVLA G0.5 (Qwen3.5-2B) <span class="metric-badge">Top-8 Heads &middot; 2.3&times; Chance</span></h3>
+        <p>Live dual-camera attention heatmaps (Agentview Left + Wrist Camera) from top heads in layers L07 &amp; L11.</p>
+        <video controls autoplay loop muted playsinline src="assets/robocasa_g05_action_heatmap.mp4"></video>
+      </div>
+      <div class="card">
+        <h3>4B. SmolVLA Action Expert Cross-Attention <span class="metric-badge">18.68&times; Random 12-DoF Shift</span></h3>
+        <p>Targeting the Action Expert&rsquo;s own cross-attention heads (<code>stage="expert"</code>) jumps causal action shift from 0.95&times; (VLM-only) to <strong>18.68&times; random</strong>.</p>
+        <video controls autoplay loop muted playsinline src="assets/robocasa_smolvla_expert_action_heatmap.mp4"></video>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. COVERAGE TABLE & POSTER -->
+  <section id="coverage">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--gold);">Benchmark Coverage &amp; Summary</span>
+      <h2>Unified Coverage Across All 4 Model Classes</h2>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model Class</th>
+            <th>Model</th>
+            <th>Readout</th>
+            <th>Top-1 Mass</th>
+            <th>Key Causal / Grounding Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>LVLM</strong></td>
+            <td><code>Qwen/Qwen3-VL-4B-Instruct</code> (36L &times; 32H)</td>
+            <td><code>mcq</code></td>
+            <td>0.5035 (3&times;)</td>
+            <td><strong>RSC +0.967</strong>, <strong>RKC +0.646</strong> vs. random +0.021 / +0.000; COCO attn IoU 0.203 (2.7&times;)</td>
+          </tr>
+          <tr>
+            <td><strong>Hybrid LVLM</strong></td>
+            <td><code>Qwen/Qwen3.5-9B</code> (8 FullAttn + 24 DeltaNet, 896H)</td>
+            <td><code>mcq</code></td>
+            <td>0.4444 (2.7&times;)</td>
+            <td><strong>RSC +0.909</strong>, <strong>RKC +0.471</strong> on 1.8% heads (14 FullAttn + 2 DeltaNet)</td>
+          </tr>
+          <tr>
+            <td><strong>Medical LVLM</strong></td>
+            <td><code>google/medgemma-1.5-4b-it</code> (34L &times; 8H = 272H)</td>
+            <td><code>mcq</code></td>
+            <td>0.4430 (1.8&times;)</td>
+            <td><strong>RSC +0.794</strong>, <strong>RKC +0.554</strong> on 5.9% heads (vs. +0.009 / +0.041 random); 6/6 anatomical CXR localization</td>
+          </tr>
+          <tr>
+            <td><strong>Driving VLA (36B)</strong></td>
+            <td><code>nvidia/Alpamayo2-Super</code> (64L &times; 64H = 4,096H)</td>
+            <td><code>mcq</code></td>
+            <td>0.3760 (L40H35)</td>
+            <td><strong>RSC +0.597</strong>, <strong>RKC +0.916</strong> on 5.0% heads (vs. &minus;0.003 / +0.020 random); live street-driving vehicle tracking</td>
+          </tr>
+          <tr>
+            <td><strong>Single-Cell Bio</strong></td>
+            <td><code>google/cellgemma-e4b</code> (42L &times; 8H = 336H)</td>
+            <td><code>pert_logp</code></td>
+            <td><strong>0.8880</strong> (L5H6)</td>
+            <td><strong>RSC +0.792</strong>, <strong>RKC +0.584</strong> on 7.1% heads (vs. &minus;0.009 / +0.063 random); global-attn circuit &amp; MYC&harr;TP53 steering</td>
+          </tr>
+          <tr>
+            <td><strong>Diffusion (DiT)</strong></td>
+            <td><code>Qwen/Qwen-Image-2.1</code> (32L &times; 32H = 1,024H)</td>
+            <td><code>diffusion</code></td>
+            <td><strong>0.9063</strong></td>
+            <td><strong>RSC +0.559</strong> vs. &minus;0.122 random; 3-object mask steering on 9% heads (0 mixed 16&times;16 tokens)</td>
+          </tr>
+          <tr>
+            <td><strong>Segmentation</strong></td>
+            <td><code>facebook/sam3</code> (104H: enc + detr_dec + mask_dec)</td>
+            <td><code>segmentation</code></td>
+            <td><strong>0.9948</strong></td>
+            <td><strong>RSC +0.565, RKC +0.630</strong>; Top-3 COCO Dice <strong>0.894</strong>; <code>bedroom.mp4</code> Girl Dice <strong>0.783</strong> / Boy <strong>0.698</strong></td>
+          </tr>
+          <tr>
+            <td><strong>VLA (G0.5)</strong></td>
+            <td><code>OpenGalaxea/G05</code> (Qwen3.5-2B)</td>
+            <td><code>vla_action</code></td>
+            <td><strong>0.3824</strong></td>
+            <td>Strongest VLA grounding across 6 full-attn layers (L07 &amp; L11)</td>
+          </tr>
+          <tr>
+            <td><strong>VLA (3.3B)</strong></td>
+            <td><code>Physical Intelligence &pi;<sub>0</sub></code> (18L &times; 8H)</td>
+            <td><code>vla_action</code></td>
+            <td>0.0970</td>
+            <td>RoboCasa 12-DoF action knockout <strong>1.49&times;</strong> random (up to 3.1&times;)</td>
+          </tr>
+          <tr>
+            <td><strong>VLA (0.5B)</strong></td>
+            <td><code>SmolVLA</code> (16L VLM + 8L Action Expert)</td>
+            <td><code>vla_action</code></td>
+            <td>0.2504</td>
+            <td>Action Expert cross-attn knockout <strong>18.68&times;</strong> random (0.522 vs. 0.028 shift)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <h3>Unique-Word Research Poster <span class="metric-badge">118 Unique Words &middot; 0 Repeated Words</span></h3>
+      <img class="media-img" src="assets/headfinder_poster.png" alt="headfinder Research Poster" loading="lazy" />
+      <p class="caption">Download print-ready PDF: <a href="assets/headfinder_poster.pdf" target="_blank" rel="noopener">headfinder_poster.pdf</a></p>
+    </div>
+  </section>
+
+  <!-- 6. QUICKSTART -->
+  <section id="quickstart">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--cyan);">Zero-Data Quickstart &amp; Optional Custom Data</span>
+      <h2>Install &amp; Run Head Extraction in 1 Minute</h2>
+      <p class="sec-desc">
+        Works immediately after <code>pip install</code> using built-in synthetic panels and 2&times;2 grids (no dataset download required).
+        Optionally pass your own image folders or JSONL manifest for stronger domain-specific rankings and causal validation.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>1. Zero-Data CLI (Default)</h3>
+        <pre><code>pip install headfinder              # core CPU package
+pip install "headfinder[torch]"     # LVLMs, SAM 3, VLAs
+pip install "headfinder[diffusion]" # Qwen-Image-2.1 DiT
+
+# Instant CPU verification (discover + causal RSC/RKC eval)
+headfinder discover --adapter dummy --n-panels 4 --n-strips 12 --settings ref-qsp --out runs/dummy
+headfinder eval     --adapter dummy --heads runs/dummy/heads --n-grid-items 8 --R 5 --out runs/eval
+
+# Real models (zero dataset download)
+headfinder discover --adapter qwen_vl --model Qwen/Qwen3-VL-4B-Instruct --n-panels 4 --n-strips 20 --settings ref-qsp --out runs/qwen3vl
+headfinder discover --adapter sam3    --model facebook/sam3             --n-panels 4 --n-strips 20 --settings ref-qsp --out runs/sam3</code></pre>
+      </div>
+      <div class="card">
+        <h3>2. Optional Custom / Real Dataset</h3>
+        <pre><code># Discover on your own class folders (class_name/*.jpg)
+headfinder discover --adapter qwen_vl --model Qwen/Qwen3-VL-4B-Instruct \
+  --source folder --panels /path/to/class_folders \
+  --n-panels 6 --n-strips 200 --settings ref-qsp --out runs/qwen3vl_real
+
+# Causal RSC &amp; RKC evaluation on a held-out real test grid
+headfinder eval --adapter qwen_vl --model Qwen/Qwen3-VL-4B-Instruct \
+  --heads runs/qwen3vl_real/heads --grid /path/to/test_grid.json \
+  --readout mcq --R 20 --out runs/qwen3vl_eval</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. CITATION & LICENSE -->
+  <section id="citation" style="border-bottom: none;">
+    <div class="sec-head">
+      <span class="sec-tag" style="color: var(--gold);">Reference Paper &amp; License</span>
+      <h2>Citation &amp; Non-Commercial Research License</h2>
+    </div>
+
+    <div class="card">
+      <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('bibtex').innerText); this.innerText='Copied!';">Copy BibTeX</button>
+      <h3>BibTeX</h3>
+      <pre id="bibtex"><code>@misc{kadir2026visualhead,
+  title         = {What Do Visual-Head Discovery Scores Actually Find? Attention Source, Necessity, and Random-Control Pitfalls in Vision-Language Models},
+  author        = {Md Abdul Kadir and Daniel Sonntag},
+  year          = {2026},
+  eprint        = {2610.13111},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2610.13111}
+}</code></pre>
+    </div>
+
+    <div class="card">
+      <h3>License &amp; Disclaimer &mdash; Strict Non-Commercial, Non-Distributive Research Only</h3>
+      <p style="margin-bottom: 0;">
+        Copyright &copy; 2026 Md Abdul Kadir and Daniel Sonntag. All Rights Reserved. This software is licensed strictly for
+        <strong>internal, non-commercial academic research</strong> with mandatory citation to
+        <a href="https://arxiv.org/abs/2610.13111" target="_blank" rel="noopener">arXiv:2610.13111</a>.
+        <strong>Commercial use and any redistribution, mirroring, sublicensing, or sharing of the software or derivative works are strictly prohibited</strong>
+        without prior express written permission. The software and all outputs are provided <strong>&ldquo;AS IS&rdquo;</strong> with
+        <strong>no guarantee of accuracy, completeness, or fitness for any particular purpose</strong>. See the full <a href="https://github.com/Mak-Ta-Reque/headfinder/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="container">
+    headfinder &middot; Copyright &copy; 2026 Md Abdul Kadir &amp; Daniel Sonntag &middot;
+    <a href="https://github.com/Mak-Ta-Reque/headfinder" target="_blank" rel="noopener">GitHub</a> &middot;
+    <a href="https://arxiv.org/abs/2610.13111" target="_blank" rel="noopener">arXiv:2610.13111</a>
+  </div>
+</footer>
+
+</body>
+</html>
