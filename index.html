@@ -335,8 +335,8 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="k">Model Classes Covered</div>
-        <div class="v">9 Domains &middot; 13 Models</div>
-        <div class="d">V-JEPA Video, LVLMs, Medical, Driving, Single-Cell, Diffusion DiTs, SAM 3, Robotics VLAs</div>
+        <div class="v">9 Domains &middot; 14 Models</div>
+        <div class="d">V-JEPA Video, MoE &amp; Dense LVLMs, Medical, Driving, Single-Cell, Diffusion DiTs, SAM 3, Robotics VLAs</div>
       </div>
       <div class="stat-card">
         <div class="k">Zero-Overlap Geometry</div>
@@ -617,6 +617,18 @@
         <div style="margin-top: 12px;">
           <img class="media-img" src="assets/qwen35_hybrid_rsc_rkc.png" alt="Qwen3.5-9B Hybrid Causal Validation" loading="lazy" />
         </div>
+      </div>
+    </div>
+
+    <div class="card card-full" style="margin-top: 18px;">
+      <h3>2E. Mixture-of-Experts Qwen3-VL-30B-A3B (128 Experts, 48L &times; 32H = 1,536 Heads) &mdash; Number Pad Reading <span class="metric-badge">RSC +0.863 vs +0.008 Rand (Top-5%) &middot; 40.3% vs 11.9% Mass</span></h3>
+      <p>
+        Discovered in Layers 20&ndash;36 (<code>L29H20=0.429</code>, <code>L36H28=0.372</code>, <code>L28H30=0.371</code>), controlling just <strong>5% (77/1,536)</strong> of MoE attention heads achieves <strong>RSC = +0.863</strong> (108&times; stronger than random controls). On a standard PIN keypad, Top-20 discovered MoE heads allocate <strong>3.4&times; more image attention</strong> than 20 GQA-disjoint random heads on a shared brightness scale, snapping dead-center onto buttons like <code>2</code>, <code>5</code>, <code>0</code>, and <code>#</code> whenever visual verification overrides the model&rsquo;s counting prior.
+      </p>
+      <video controls autoplay loop muted playsinline src="assets/qwen3_moe_numpad_reading.mp4"></video>
+      <div class="grid-2" style="margin-top: 14px;">
+        <img class="media-img" src="assets/qwen3_moe_numpad_12keys_grid.png" alt="Qwen3-VL-30B-A3B MoE 12-Button Number Pad Grounding" loading="lazy" />
+        <img class="media-img" src="assets/qwen3_moe_rsc_rkc.png" alt="Qwen3-VL-30B-A3B MoE Causal Validation RSC and RKC" loading="lazy" />
       </div>
     </div>
   </section>
